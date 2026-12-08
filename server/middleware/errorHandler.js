@@ -10,6 +10,10 @@ export function notFound(req, res) {
  * Normalizes Mongoose validation, duplicate-key, and CastError responses into clear HTTP errors.
  */
 export function errorHandler(err, req, res, _next) {
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid JSON in request body.' });
+  }
+
   if (err.name === 'ValidationError') {
     const messages = Object.values(err.errors).map((e) => e.message);
     return res.status(400).json({ error: messages[0] || 'Validation failed', details: messages });
