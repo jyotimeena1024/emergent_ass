@@ -4,6 +4,8 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Layout from './components/Layout.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import SignupPage from './pages/SignupPage.jsx';
+import ContactsPage from './pages/ContactsPage.jsx';
+import ContactDetailPage from './pages/ContactDetailPage.jsx';
 
 function PlaceholderPage({ title }) {
   return (
@@ -23,7 +25,8 @@ export default function App() {
 
         <Route element={<ProtectedRoute />}>
           <Route element={<Layout />}>
-            <Route path="/contacts" element={<PlaceholderPage title="Contacts" />} />
+            <Route path="/contacts" element={<ContactsPage />} />
+            <Route path="/contacts/:id" element={<ContactDetailPage />} />
             <Route path="/pipeline" element={<PlaceholderPage title="Deal Pipeline" />} />
             <Route path="/reminders" element={<PlaceholderPage title="Follow-up Reminders" />} />
           </Route>
