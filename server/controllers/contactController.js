@@ -1,6 +1,7 @@
 import Contact from '../models/Contact.js';
 import Deal from '../models/Deal.js';
 import Note from '../models/Note.js';
+import Reminder from '../models/Reminder.js';
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -93,6 +94,7 @@ export async function deleteContact(req, res, next) {
     await Promise.all([
       Deal.deleteMany({ contactId: contact._id, userId: req.user._id }),
       Note.deleteMany({ contactId: contact._id, userId: req.user._id }),
+      Reminder.deleteMany({ contactId: contact._id, userId: req.user._id }),
     ]);
     return res.status(200).json({ message: 'Contact deleted.' });
   } catch (err) {
