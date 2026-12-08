@@ -1,11 +1,22 @@
 import express from 'express';
 import cors from 'cors';
+import mongoose from 'mongoose';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
 
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
+
+// Health check reports both Express uptime and Mongoose connection state
+app.get('/api/health', (_req, res) => {
+  const dbConnected = mongoose.connection.readyState === 1;
+  res.status(dbConnected ? 200 : 503).json({
+    status: dbConnected ? 'ok' : 'degraded',
+    db: dbConnected ? 'connected' : 'disconnected',
+    timestamp: new Date().toISOString(),
+  });
+});
 
 // Error & 404 handlers stay at the bottom after routes are mounted
 app.use('/api', notFound);
