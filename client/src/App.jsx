@@ -6,6 +6,7 @@ import LoginPage from './pages/LoginPage.jsx';
 import SignupPage from './pages/SignupPage.jsx';
 import ContactsPage from './pages/ContactsPage.jsx';
 import ContactDetailPage from './pages/ContactDetailPage.jsx';
+import PipelinePage from './pages/PipelinePage.jsx';
 
 function PlaceholderPage({ title }) {
   return (
@@ -27,7 +28,7 @@ export default function App() {
           <Route element={<Layout />}>
             <Route path="/contacts" element={<ContactsPage />} />
             <Route path="/contacts/:id" element={<ContactDetailPage />} />
-            <Route path="/pipeline" element={<PlaceholderPage title="Deal Pipeline" />} />
+            <Route path="/pipeline" element={<PipelinePage />} />
             <Route path="/reminders" element={<PlaceholderPage title="Follow-up Reminders" />} />
           </Route>
         </Route>
