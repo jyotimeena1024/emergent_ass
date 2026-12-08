@@ -40,17 +40,15 @@ app.use('/api/ai', aiRoutes);
 // Unknown /api routes always return JSON 404 instead of falling through to index.html
 app.use('/api', notFound);
 
-if (process.env.NODE_ENV === 'production') {
-  const clientDistPath = path.resolve(__dirname, '../client/dist');
-  if (fs.existsSync(clientDistPath)) {
-    app.use(express.static(clientDistPath));
-    app.use((req, res, next) => {
-      if (req.method === 'GET' && !req.path.startsWith('/api')) {
-        return res.sendFile(path.join(clientDistPath, 'index.html'));
-      }
-      return next();
-    });
-  }
+const clientDistPath = path.resolve(__dirname, '../client/dist');
+if (fs.existsSync(path.join(clientDistPath, 'index.html'))) {
+  app.use(express.static(clientDistPath));
+  app.use((req, res, next) => {
+    if (req.method === 'GET' && !req.path.startsWith('/api')) {
+      return res.sendFile(path.join(clientDistPath, 'index.html'));
+    }
+    return next();
+  });
 }
 
 app.use(errorHandler);
