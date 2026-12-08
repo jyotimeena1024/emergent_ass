@@ -1,25 +1,40 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { deleteContact, fetchContact, updateContact } from '../api/contacts.js';
-import { Alert, Spinner } from '../components/Feedback.jsx';
+import { createDeal, fetchDeals, updateDeal, DEAL_STAGES } from '../api/deals.js';
+import { createContactNote, deleteNote, fetchContactNotes } from '../api/notes.js';
 import ContactFormModal from '../components/ContactFormModal.jsx';
+import DealFormModal from '../components/DealFormModal.jsx';
+import { Alert, Spinner } from '../components/Feedback.jsx';
 
 export default function ContactDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
 
   const [contact, setContact] = useState(null);
+  const [notes, setNotes] = useState([]);
+  const [deals, setDeals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
+
+  const [noteText, setNoteText] = useState('');
+  const [addingNote, setAddingNote] = useState(false);
+  const [noteError, setNoteError] = useState('');
+
+  const [dealModalOpen, setDealModalOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
-    fetchContact(id)
-      .then((data) => {
-        if (active) setContact(data.contact);
+
+    Promise.all([fetchContact(id), fetchContactNotes(id), fetchDeals(id)])
+      .then(([contactRes, notesRes, dealsRes]) => {
+        if (!active) return;
+        setContact(contactRes.contact);
+        setNotes(notesRes.notes);
+        setDeals(dealsRes.deals);
       })
       .catch((err) => {
         if (active) setError(err.message);
@@ -27,18 +42,19 @@ export default function ContactDetailPage() {
       .finally(() => {
         if (active) setLoading(false);
       });
+
     return () => {
       active = false;
     };
   }, [id]);
 
-  async function handleSave(payload) {
+  async function handleSaveContact(payload) {
     const data = await updateContact(id, payload);
     setContact(data.contact);
     setEditing(false);
   }
 
-  async function handleDelete() {
+  async function handleDeleteContact() {
     if (!contact || !window.confirm(`Delete ${contact.name} and all related records?`)) return;
     try {
       await deleteContact(id);
@@ -48,7 +64,53 @@ export default function ContactDetailPage() {
     }
   }
 
-  if (loading) return <Spinner label="Loading contact..." />;
+  async function handleAddNote(e) {
+    e.preventDefault();
+    setNoteError('');
+    const trimmed = noteText.trim();
+    if (!trimmed) {
+      setNoteError('Please write a note before saving.');
+      return;
+    }
+
+    setAddingNote(true);
+    try {
+      const res = await createContactNote(id, trimmed);
+      setNotes((prev) => [res.note, ...prev]);
+      setNoteText('');
+    } catch (err) {
+      setNoteError(err.message);
+    } finally {
+      setAddingNote(false);
+    }
+  }
+
+  async function handleDeleteNote(noteId) {
+    setNoteError('');
+    try {
+      await deleteNote(noteId);
+      setNotes((prev) => prev.filter((n) => n._id !== noteId));
+    } catch (err) {
+      setNoteError(err.message);
+    }
+  }
+
+  async function handleCreateDeal(payload) {
+    const res = await createDeal(payload);
+    setDeals((prev) => [res.deal, ...prev]);
+    setDealModalOpen(false);
+  }
+
+  async function handleDealStageChange(dealId, stage) {
+    try {
+      const res = await updateDeal(dealId, { stage });
+      setDeals((prev) => prev.map((d) => (d._id === dealId ? res.deal : d)));
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  if (loading) return <Spinner label="Loading contact workspace..." />;
 
   if (error && !contact) {
     return (
@@ -95,7 +157,7 @@ export default function ContactDetailPage() {
           </button>
           <button
             type="button"
-            onClick={handleDelete}
+            onClick={handleDeleteContact}
             className="px-3.5 py-2 rounded-lg border border-rose-200 text-sm font-medium text-rose-600 hover:bg-rose-50 cursor-pointer"
           >
             Delete
@@ -103,11 +165,114 @@ export default function ContactDetailPage() {
         </div>
       </div>
 
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <section className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+          <h2 className="text-lg font-bold text-slate-900">Notes</h2>
+
+          <form onSubmit={handleAddNote} className="space-y-3" noValidate>
+            <Alert message={noteError} onClose={() => setNoteError('')} />
+            <textarea
+              rows={3}
+              value={noteText}
+              onChange={(e) => setNoteText(e.target.value)}
+              placeholder="Log a call summary, meeting takeaway, or next step..."
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+            />
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={addingNote}
+                className="px-4 py-2 rounded-lg bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+              >
+                {addingNote ? 'Saving...' : 'Add Note'}
+              </button>
+            </div>
+          </form>
+
+          {notes.length === 0 ? (
+            <p className="text-sm text-slate-500 py-4 text-center border border-dashed border-slate-200 rounded-lg">
+              No notes recorded for {contact.name} yet.
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {notes.map((note) => (
+                <li key={note._id} className="border border-slate-200 rounded-xl p-4 bg-slate-50/60">
+                  <p className="text-sm text-slate-800 whitespace-pre-wrap">{note.content}</p>
+                  <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+                    <span>{new Date(note.createdAt).toLocaleString()}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteNote(note._id)}
+                      className="text-rose-600 hover:text-rose-700 font-medium cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-slate-900">Deals</h2>
+            <button
+              type="button"
+              onClick={() => setDealModalOpen(true)}
+              className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+            >
+              + Add Deal
+            </button>
+          </div>
+
+          {deals.length === 0 ? (
+            <p className="text-sm text-slate-500 py-4 text-center border border-dashed border-slate-200 rounded-lg">
+              No deals linked yet.
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {deals.map((deal) => (
+                <li key={deal._id} className="border border-slate-200 rounded-xl p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-sm font-semibold text-slate-900">{deal.title}</span>
+                    <span className="text-xs font-semibold text-emerald-700">
+                      ${Number(deal.value || 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <select
+                    aria-label={`Stage for ${deal.title}`}
+                    value={deal.stage}
+                    onChange={(e) => handleDealStageChange(deal._id, e.target.value)}
+                    className="w-full text-xs rounded border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700"
+                  >
+                    {DEAL_STAGES.map((stage) => (
+                      <option key={stage} value={stage}>
+                        {stage}
+                      </option>
+                    ))}
+                  </select>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
       {editing && (
         <ContactFormModal
           initialContact={contact}
-          onSave={handleSave}
+          onSave={handleSaveContact}
           onClose={() => setEditing(false)}
+        />
+      )}
+
+      {dealModalOpen && contact && (
+        <DealFormModal
+          contacts={[contact]}
+          defaultContactId={contact._id}
+          onSave={handleCreateDeal}
+          onClose={() => setDealModalOpen(false)}
         />
       )}
     </div>

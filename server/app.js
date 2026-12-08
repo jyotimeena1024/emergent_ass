@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import authRoutes from './routes/authRoutes.js';
 import contactRoutes from './routes/contactRoutes.js';
 import dealRoutes from './routes/dealRoutes.js';
+import noteRoutes from './routes/noteRoutes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -24,6 +25,7 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/contacts', contactRoutes);
 app.use('/api/deals', dealRoutes);
+app.use('/api/notes', noteRoutes);
 
 // Error & 404 handlers stay at the bottom after routes are mounted
 app.use('/api', notFound);
