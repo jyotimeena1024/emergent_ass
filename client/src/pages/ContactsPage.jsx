@@ -6,11 +6,13 @@ import {
   fetchContacts,
   updateContact,
 } from '../api/contacts.js';
+import { fetchReminders } from '../api/reminders.js';
 import { Alert, Spinner } from '../components/Feedback.jsx';
 import ContactFormModal from '../components/ContactFormModal.jsx';
 
 export default function ContactsPage() {
   const [contacts, setContacts] = useState([]);
+  const [overdueCount, setOverdueCount] = useState(0);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -21,8 +23,12 @@ export default function ContactsPage() {
     setLoading(true);
     setError('');
     try {
-      const data = await fetchContacts(query);
-      setContacts(data.contacts);
+      const [contactsRes, remindersRes] = await Promise.all([
+        fetchContacts(query),
+        fetchReminders({ filter: 'overdue' }),
+      ]);
+      setContacts(contactsRes.contacts);
+      setOverdueCount(remindersRes.overdueCount || 0);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -90,6 +96,17 @@ export default function ContactsPage() {
       </div>
 
       <Alert message={error} onClose={() => setError('')} />
+
+      {overdueCount > 0 && (
+        <div className="bg-rose-50 border border-rose-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm text-rose-800">
+          <span>
+            You have <strong>{overdueCount}</strong> overdue follow-up reminder{overdueCount === 1 ? '' : 's'}.
+          </span>
+          <Link to="/reminders" className="font-semibold underline hover:text-rose-900">
+            View overdue →
+          </Link>
+        </div>
+      )}
 
       {loading ? (
         <Spinner label="Loading contacts..." />
