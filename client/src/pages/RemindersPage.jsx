@@ -111,9 +111,9 @@ export default function RemindersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Follow-up Reminders</h1>
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Follow-up Reminders</h1>
         <p className="text-sm text-slate-600">
-          Stay on top of overdue follow-ups and upcoming check-ins.
+          Stay on top of overdue follow-ups and upcoming client check-ins.
         </p>
       </div>
 
@@ -121,7 +121,7 @@ export default function RemindersPage() {
 
       <form
         onSubmit={handleCreate}
-        className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4"
+        className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs space-y-4"
         noValidate
       >
         <h2 className="text-sm font-bold text-slate-800">Schedule a follow-up</h2>
@@ -129,7 +129,7 @@ export default function RemindersPage() {
           <select
             value={contactId}
             onChange={(e) => setContactId(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
           >
             <option value="">Select contact...</option>
             {contacts.map((c) => (
@@ -144,28 +144,28 @@ export default function RemindersPage() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Send revised proposal"
-            className="md:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            className="md:col-span-2 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:outline-none"
           />
 
           <input
             type="datetime-local"
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
           />
         </div>
         <div className="flex justify-end">
           <button
             type="submit"
             disabled={submitting || contacts.length === 0}
-            className="px-4 py-2 rounded-lg bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 disabled:opacity-50 cursor-pointer"
           >
             {submitting ? 'Adding...' : '+ Add Reminder'}
           </button>
         </div>
       </form>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="inline-flex flex-wrap items-center gap-1.5 bg-white border border-slate-200/90 rounded-xl p-1.5 shadow-2xs">
         {FILTERS.map((tab) => {
           const active = filter === tab.key;
           return (
@@ -173,10 +173,10 @@ export default function RemindersPage() {
               key={tab.key}
               type="button"
               onClick={() => setFilter(tab.key)}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium border cursor-pointer transition ${
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium cursor-pointer transition ${
                 active
-                  ? 'bg-indigo-600 border-indigo-600 text-white'
-                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                  ? 'bg-indigo-600 text-white shadow-2xs'
+                  : 'text-slate-700 hover:bg-slate-100'
               }`}
             >
               <span>{tab.label}</span>
@@ -197,11 +197,11 @@ export default function RemindersPage() {
       {loading ? (
         <Spinner label="Loading reminders..." />
       ) : reminders.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
-          <p className="text-slate-700 font-medium">No {filter === 'all' ? '' : filter} reminders.</p>
+        <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center">
+          <p className="text-slate-800 font-semibold">No {filter === 'all' ? '' : filter} reminders</p>
           <p className="mt-1 text-sm text-slate-500">
             {filter === 'overdue'
-              ? 'Great job — nothing is overdue right now!'
+              ? 'All caught up — nothing is overdue right now!'
               : 'Use the form above to schedule your next follow-up.'}
           </p>
         </div>
@@ -212,8 +212,8 @@ export default function RemindersPage() {
             return (
               <li
                 key={rem._id}
-                className={`bg-white border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                  isOverdue ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'
+                className={`bg-white border rounded-2xl p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  isOverdue ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200/90'
                 }`}
               >
                 <div className="flex items-start gap-3">

@@ -6,13 +6,38 @@ import {
   fetchContacts,
   updateContact,
 } from '../api/contacts.js';
+import { fetchDeals } from '../api/deals.js';
 import { fetchReminders } from '../api/reminders.js';
 import { Alert, Spinner } from '../components/Feedback.jsx';
 import ContactFormModal from '../components/ContactFormModal.jsx';
 
+const AVATAR_COLORS = [
+  'bg-indigo-100 text-indigo-700',
+  'bg-violet-100 text-violet-700',
+  'bg-sky-100 text-sky-700',
+  'bg-emerald-100 text-emerald-700',
+  'bg-amber-100 text-amber-700',
+  'bg-rose-100 text-rose-700',
+];
+
+function getAvatarStyle(name = '') {
+  const code = name.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  return AVATAR_COLORS[code % AVATAR_COLORS.length];
+}
+
+function getInitials(name = '') {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('') || '?';
+}
+
 export default function ContactsPage() {
   const [contacts, setContacts] = useState([]);
   const [overdueCount, setOverdueCount] = useState(0);
+  const [pipelineValue, setPipelineValue] = useState(0);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -23,12 +48,17 @@ export default function ContactsPage() {
     setLoading(true);
     setError('');
     try {
-      const [contactsRes, remindersRes] = await Promise.all([
+      const [contactsRes, remindersRes, dealsRes] = await Promise.all([
         fetchContacts(query),
         fetchReminders({ filter: 'overdue' }),
+        fetchDeals(),
       ]);
       setContacts(contactsRes.contacts);
       setOverdueCount(remindersRes.overdueCount || 0);
+      const activeTotal = (dealsRes.deals || [])
+        .filter((d) => d.stage !== 'Lost')
+        .reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+      setPipelineValue(activeTotal);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -67,11 +97,13 @@ export default function ContactsPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Contacts</h1>
-          <p className="text-sm text-slate-600">Manage leads, companies, notes, and follow-ups.</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Contacts</h1>
+          <p className="text-sm text-slate-600">
+            Manage leads, companies, call notes, and AI-assisted follow-ups.
+          </p>
         </div>
         <button
           type="button"
@@ -79,10 +111,45 @@ export default function ContactsPage() {
             setEditingContact(null);
             setModalOpen(true);
           }}
-          className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+          className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:from-indigo-700 hover:to-violet-700 transition cursor-pointer"
         >
           + New Contact
         </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            {search.trim() ? 'Matching Contacts' : 'Total Contacts'}
+          </p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">{contacts.length}</p>
+        </div>
+        <Link
+          to="/pipeline"
+          className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs hover:border-indigo-300 transition block"
+        >
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            Active Pipeline
+          </p>
+          <p className="mt-1 text-2xl font-bold text-emerald-700">
+            ${pipelineValue.toLocaleString()}
+          </p>
+        </Link>
+        <Link
+          to="/reminders"
+          className={`border rounded-2xl p-4 shadow-2xs transition block ${
+            overdueCount > 0
+              ? 'bg-rose-50/70 border-rose-200 hover:border-rose-300'
+              : 'bg-white border-slate-200/90 hover:border-indigo-300'
+          }`}
+        >
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            Overdue Follow-ups
+          </p>
+          <p className={`mt-1 text-2xl font-bold ${overdueCount > 0 ? 'text-rose-700' : 'text-slate-900'}`}>
+            {overdueCount}
+          </p>
+        </Link>
       </div>
 
       <div className="flex items-center gap-3">
@@ -90,8 +157,8 @@ export default function ContactsPage() {
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by name, email, company, or role..."
-          className="w-full sm:max-w-md rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+          placeholder="Search contacts by name, email, company, or job title..."
+          className="w-full sm:max-w-md rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm shadow-2xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 transition"
         />
       </div>
 
@@ -103,7 +170,7 @@ export default function ContactsPage() {
             You have <strong>{overdueCount}</strong> overdue follow-up reminder{overdueCount === 1 ? '' : 's'}.
           </span>
           <Link to="/reminders" className="font-semibold underline hover:text-rose-900">
-            View overdue →
+            Review overdue →
           </Link>
         </div>
       )}
@@ -111,14 +178,14 @@ export default function ContactsPage() {
       {loading ? (
         <Spinner label="Loading contacts..." />
       ) : contacts.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
-          <p className="text-slate-700 font-medium">
-            {search.trim() ? 'No contacts match your search.' : 'No contacts yet.'}
+        <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center">
+          <p className="text-slate-800 font-semibold">
+            {search.trim() ? 'No contacts match your search.' : 'No contacts yet'}
           </p>
           <p className="mt-1 text-sm text-slate-500">
             {search.trim()
-              ? 'Try a different keyword or clear the search filter.'
-              : 'Click "+ New Contact" to add your first lead.'}
+              ? 'Try a different keyword or clear your search filter.'
+              : 'Add your first lead to start logging notes, deals, and AI follow-ups.'}
           </p>
         </div>
       ) : (
@@ -126,26 +193,41 @@ export default function ContactsPage() {
           {contacts.map((contact) => (
             <div
               key={contact._id}
-              className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col justify-between gap-4 hover:border-indigo-200 transition"
+              className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs flex flex-col justify-between gap-4 hover:shadow-md hover:border-indigo-200 transition"
             >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <Link
-                    to={`/contacts/${contact._id}`}
-                    className="text-base font-semibold text-slate-900 hover:text-indigo-600"
+              <div className="space-y-3">
+                <div className="flex items-start gap-3">
+                  <span
+                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${getAvatarStyle(contact.name)}`}
                   >
-                    {contact.name}
-                  </Link>
+                    {getInitials(contact.name)}
+                  </span>
+                  <div className="min-w-0">
+                    <Link
+                      to={`/contacts/${contact._id}`}
+                      className="text-base font-semibold text-slate-900 hover:text-indigo-600 block truncate"
+                    >
+                      {contact.name}
+                    </Link>
+                    {(contact.jobTitle || contact.company) && (
+                      <p className="text-xs text-slate-500 truncate">
+                        {[contact.jobTitle, contact.company].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                {(contact.jobTitle || contact.company) && (
-                  <p className="mt-0.5 text-sm text-slate-600">
-                    {[contact.jobTitle, contact.company].filter(Boolean).join(' · ')}
-                  </p>
-                )}
 
-                <div className="mt-3 space-y-1 text-xs text-slate-500">
-                  {contact.email && <p className="truncate">✉ {contact.email}</p>}
-                  {contact.phone && <p>☎ {contact.phone}</p>}
+                <div className="space-y-1.5 text-xs text-slate-600">
+                  {contact.email && (
+                    <p className="truncate bg-slate-50 rounded-lg px-2.5 py-1 border border-slate-100">
+                      ✉ {contact.email}
+                    </p>
+                  )}
+                  {contact.phone && (
+                    <p className="bg-slate-50 rounded-lg px-2.5 py-1 border border-slate-100">
+                      ☎ {contact.phone}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -156,7 +238,7 @@ export default function ContactsPage() {
                 >
                   Open workspace →
                 </Link>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => {

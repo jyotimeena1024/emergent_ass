@@ -11,12 +11,12 @@ import {
 import DealFormModal from '../components/DealFormModal.jsx';
 import { Alert, Spinner } from '../components/Feedback.jsx';
 
-const STAGE_BADGES = {
-  Lead: 'border-t-slate-400',
-  Contacted: 'border-t-sky-500',
-  Negotiation: 'border-t-amber-500',
-  Won: 'border-t-emerald-500',
-  Lost: 'border-t-rose-500',
+const STAGE_STYLES = {
+  Lead: { border: 'border-t-slate-400', pill: 'bg-slate-200 text-slate-700' },
+  Contacted: { border: 'border-t-sky-500', pill: 'bg-sky-100 text-sky-700' },
+  Negotiation: { border: 'border-t-amber-500', pill: 'bg-amber-100 text-amber-800' },
+  Won: { border: 'border-t-emerald-500', pill: 'bg-emerald-100 text-emerald-700' },
+  Lost: { border: 'border-t-rose-500', pill: 'bg-rose-100 text-rose-700' },
 };
 
 function formatMoney(value) {
@@ -36,6 +36,7 @@ export default function PipelinePage() {
   const [editingDeal, setEditingDeal] = useState(null);
   const [movingId, setMovingId] = useState(null);
   const [draggedDealId, setDraggedDealId] = useState(null);
+  const [dragOverStage, setDragOverStage] = useState(null);
 
   async function loadBoard() {
     setLoading(true);
@@ -94,13 +95,20 @@ export default function PipelinePage() {
     }
   }
 
+  const openValue = deals
+    .filter((d) => d.stage !== 'Lost' && d.stage !== 'Won')
+    .reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+  const wonValue = deals
+    .filter((d) => d.stage === 'Won')
+    .reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Deal Pipeline</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Deal Pipeline</h1>
           <p className="text-sm text-slate-600">
-            Drag cards or use the stage selector to move deals across stages.
+            Drag cards across columns or use the stage selector to update deal progress.
           </p>
         </div>
 
@@ -111,10 +119,25 @@ export default function PipelinePage() {
             setEditingDeal(null);
             setModalOpen(true);
           }}
-          className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:from-indigo-700 hover:to-violet-700 disabled:opacity-50 transition cursor-pointer"
         >
           + New Deal
         </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Total Deals</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">{deals.length}</p>
+        </div>
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Open Pipeline</p>
+          <p className="mt-1 text-2xl font-bold text-indigo-700">{formatMoney(openValue)}</p>
+        </div>
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Won Revenue</p>
+          <p className="mt-1 text-2xl font-bold text-emerald-700">{formatMoney(wonValue)}</p>
+        </div>
       </div>
 
       <Alert message={error} onClose={() => setError('')} />
@@ -136,33 +159,43 @@ export default function PipelinePage() {
           {DEAL_STAGES.map((stage) => {
             const stageDeals = deals.filter((d) => d.stage === stage);
             const totalValue = stageDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+            const isDragTarget = dragOverStage === stage;
 
             return (
               <section
                 key={stage}
-                onDragOver={(e) => e.preventDefault()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOverStage(stage);
+                }}
+                onDragLeave={() => setDragOverStage(null)}
                 onDrop={() => {
+                  setDragOverStage(null);
                   if (draggedDealId) {
                     handleMoveStage(draggedDealId, stage);
                     setDraggedDealId(null);
                   }
                 }}
-                className={`bg-slate-100/80 border border-slate-200 border-t-4 ${STAGE_BADGES[stage]} rounded-xl p-3 min-h-[260px] flex flex-col gap-3`}
+                className={`bg-slate-100/80 border border-slate-200 border-t-4 ${STAGE_STYLES[stage].border} rounded-2xl p-3 min-h-[290px] flex flex-col gap-3 transition ${
+                  isDragTarget ? 'ring-2 ring-indigo-400 bg-indigo-50/40' : ''
+                }`}
               >
                 <div className="flex items-center justify-between gap-2 px-1">
                   <div>
                     <h2 className="text-sm font-bold text-slate-800">{stage}</h2>
-                    <p className="text-xs text-slate-500">{formatMoney(totalValue)}</p>
+                    <p className="text-xs text-slate-500 font-medium">{formatMoney(totalValue)}</p>
                   </div>
-                  <span className="inline-flex items-center justify-center h-6 min-w-6 px-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-700">
+                  <span
+                    className={`inline-flex items-center justify-center h-6 min-w-6 px-2 rounded-full text-xs font-bold ${STAGE_STYLES[stage].pill}`}
+                  >
                     {stageDeals.length}
                   </span>
                 </div>
 
                 <div className="space-y-2.5 flex-1">
                   {stageDeals.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-8 border border-dashed border-slate-300 rounded-lg">
-                      No deals
+                    <p className="text-xs text-slate-400 text-center py-8 border border-dashed border-slate-300 rounded-xl">
+                      Drop deal here
                     </p>
                   ) : (
                     stageDeals.map((deal) => (
@@ -170,14 +203,17 @@ export default function PipelinePage() {
                         key={deal._id}
                         draggable
                         onDragStart={() => setDraggedDealId(deal._id)}
-                        onDragEnd={() => setDraggedDealId(null)}
-                        className="bg-white border border-slate-200 rounded-lg p-3 shadow-2xs space-y-2 cursor-grab active:cursor-grabbing"
+                        onDragEnd={() => {
+                          setDraggedDealId(null);
+                          setDragOverStage(null);
+                        }}
+                        className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs hover:shadow-md hover:border-indigo-200 space-y-2.5 transition cursor-grab active:cursor-grabbing"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="text-sm font-semibold text-slate-900 leading-snug">
                             {deal.title}
                           </h3>
-                          <span className="text-xs font-semibold text-emerald-700 whitespace-nowrap">
+                          <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md whitespace-nowrap">
                             {formatMoney(deal.value)}
                           </span>
                         </div>
@@ -192,13 +228,13 @@ export default function PipelinePage() {
                           </Link>
                         )}
 
-                        <div className="pt-1 flex items-center justify-between gap-2">
+                        <div className="pt-1 border-t border-slate-100 flex items-center justify-between gap-2">
                           <select
                             aria-label={`Move ${deal.title} stage`}
                             value={deal.stage}
                             disabled={movingId === deal._id}
                             onChange={(e) => handleMoveStage(deal._id, e.target.value)}
-                            className="text-xs rounded border border-slate-200 bg-slate-50 px-1.5 py-1 text-slate-700 focus:border-indigo-500 focus:outline-none"
+                            className="text-xs rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700 focus:border-indigo-500 focus:outline-none"
                           >
                             {DEAL_STAGES.map((opt) => (
                               <option key={opt} value={opt}>
