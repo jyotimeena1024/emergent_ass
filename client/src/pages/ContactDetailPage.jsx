@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { deleteContact, fetchContact, updateContact } from '../api/contacts.js';
+import { draftFollowUpEmailApi, summarizeContactNotesApi } from '../api/ai.js';
 import { createDeal, fetchDeals, updateDeal, DEAL_STAGES } from '../api/deals.js';
 import { createContactNote, deleteNote, fetchContactNotes } from '../api/notes.js';
 import {
@@ -32,6 +33,17 @@ export default function ContactDetailPage() {
   const [remTitle, setRemTitle] = useState('');
   const [remDueDate, setRemDueDate] = useState('');
   const [addingRem, setAddingRem] = useState(false);
+
+  const [summary, setSummary] = useState('');
+  const [summarizing, setSummarizing] = useState(false);
+  const [aiSummaryError, setAiSummaryError] = useState('');
+
+  const [emailGoal, setEmailGoal] = useState('');
+  const [emailTone, setEmailTone] = useState('professional');
+  const [emailDraft, setEmailDraft] = useState(null);
+  const [draftingEmail, setDraftingEmail] = useState(false);
+  const [aiEmailError, setAiEmailError] = useState('');
+  const [copied, setCopied] = useState(false);
 
   const [dealModalOpen, setDealModalOpen] = useState(false);
 
@@ -169,6 +181,48 @@ export default function ContactDetailPage() {
     }
   }
 
+  async function handleSummarizeNotes() {
+    setAiSummaryError('');
+    setSummarizing(true);
+    try {
+      const res = await summarizeContactNotesApi(id);
+      setSummary(res.summary);
+    } catch (err) {
+      setAiSummaryError(err.message);
+    } finally {
+      setSummarizing(false);
+    }
+  }
+
+  async function handleDraftEmail(e) {
+    e.preventDefault();
+    setAiEmailError('');
+    setCopied(false);
+    setDraftingEmail(true);
+    try {
+      const res = await draftFollowUpEmailApi(id, {
+        goal: emailGoal.trim(),
+        tone: emailTone,
+      });
+      setEmailDraft(res);
+    } catch (err) {
+      setAiEmailError(err.message);
+    } finally {
+      setDraftingEmail(false);
+    }
+  }
+
+  async function handleCopyEmail() {
+    if (!emailDraft) return;
+    try {
+      await navigator.clipboard.writeText(`Subject: ${emailDraft.subject}\n\n${emailDraft.body}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setAiEmailError('Could not copy automatically. Please select and copy the text below.');
+    }
+  }
+
   if (loading) return <Spinner label="Loading contact workspace..." />;
 
   if (error && !contact) {
@@ -225,53 +279,170 @@ export default function ContactDetailPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <section className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-          <h2 className="text-lg font-bold text-slate-900">Notes</h2>
-
-          <form onSubmit={handleAddNote} className="space-y-3" noValidate>
-            <Alert message={noteError} onClose={() => setNoteError('')} />
-            <textarea
-              rows={3}
-              value={noteText}
-              onChange={(e) => setNoteText(e.target.value)}
-              placeholder="Log a call summary, meeting takeaway, or next step..."
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-            />
-            <div className="flex justify-end">
+        <div className="lg:col-span-2 space-y-6">
+          <section className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-slate-900">Notes</h2>
               <button
-                type="submit"
-                disabled={addingNote}
-                className="px-4 py-2 rounded-lg bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+                type="button"
+                onClick={handleSummarizeNotes}
+                disabled={summarizing || notes.length === 0}
+                className="px-3.5 py-1.5 rounded-lg bg-violet-600 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-50 cursor-pointer"
               >
-                {addingNote ? 'Saving...' : 'Add Note'}
+                {summarizing ? 'Summarizing...' : '✨ Summarize Notes (AI)'}
               </button>
             </div>
-          </form>
 
-          {notes.length === 0 ? (
-            <p className="text-sm text-slate-500 py-4 text-center border border-dashed border-slate-200 rounded-lg">
-              No notes recorded for {contact.name} yet.
-            </p>
-          ) : (
-            <ul className="space-y-3">
-              {notes.map((note) => (
-                <li key={note._id} className="border border-slate-200 rounded-xl p-4 bg-slate-50/60">
-                  <p className="text-sm text-slate-800 whitespace-pre-wrap">{note.content}</p>
-                  <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-                    <span>{new Date(note.createdAt).toLocaleString()}</span>
+            <Alert message={aiSummaryError} onClose={() => setAiSummaryError('')} />
+
+            {summary && (
+              <div className="bg-violet-50 border border-violet-200 rounded-xl p-4 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wide text-violet-800">
+                    AI Notes Summary
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSummary('')}
+                    className="text-xs text-violet-600 hover:underline cursor-pointer"
+                  >
+                    Hide
+                  </button>
+                </div>
+                <p className="text-sm text-slate-800 whitespace-pre-wrap">{summary}</p>
+              </div>
+            )}
+
+            <form onSubmit={handleAddNote} className="space-y-3" noValidate>
+              <Alert message={noteError} onClose={() => setNoteError('')} />
+              <textarea
+                rows={3}
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+                placeholder="Log a call summary, meeting takeaway, or next step..."
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={addingNote}
+                  className="px-4 py-2 rounded-lg bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+                >
+                  {addingNote ? 'Saving...' : 'Add Note'}
+                </button>
+              </div>
+            </form>
+
+            {notes.length === 0 ? (
+              <p className="text-sm text-slate-500 py-4 text-center border border-dashed border-slate-200 rounded-lg">
+                No notes recorded for {contact.name} yet.
+              </p>
+            ) : (
+              <ul className="space-y-3">
+                {notes.map((note) => (
+                  <li key={note._id} className="border border-slate-200 rounded-xl p-4 bg-slate-50/60">
+                    <p className="text-sm text-slate-800 whitespace-pre-wrap">{note.content}</p>
+                    <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+                      <span>{new Date(note.createdAt).toLocaleString()}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteNote(note._id)}
+                        className="text-rose-600 hover:text-rose-700 font-medium cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">✨ AI Follow-up Email Drafter</h2>
+              <p className="text-xs text-slate-500">
+                Uses this contact&apos;s notes and active deals to draft a tailored follow-up email.
+              </p>
+            </div>
+
+            <Alert message={aiEmailError} onClose={() => setAiEmailError('')} />
+
+            <form onSubmit={handleDraftEmail} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input
+                type="text"
+                value={emailGoal}
+                onChange={(e) => setEmailGoal(e.target.value)}
+                placeholder="Optional goal (e.g. share pricing & book demo)"
+                className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              />
+              <select
+                value={emailTone}
+                onChange={(e) => setEmailTone(e.target.value)}
+                aria-label="Email tone"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="professional">Professional</option>
+                <option value="friendly">Friendly</option>
+                <option value="concise">Concise</option>
+              </select>
+              <div className="sm:col-span-3 flex justify-end">
+                <button
+                  type="submit"
+                  disabled={draftingEmail}
+                  className="px-4 py-2 rounded-lg bg-violet-600 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-60 cursor-pointer"
+                >
+                  {draftingEmail ? 'Drafting email...' : 'Draft Follow-up Email'}
+                </button>
+              </div>
+            </form>
+
+            {emailDraft && (
+              <div className="border border-violet-200 bg-violet-50/50 rounded-xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-violet-800">
+                    Generated Draft
+                  </span>
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => handleDeleteNote(note._id)}
-                      className="text-rose-600 hover:text-rose-700 font-medium cursor-pointer"
+                      onClick={handleCopyEmail}
+                      className="px-2.5 py-1 rounded-md border border-violet-300 bg-white text-xs font-medium text-violet-700 hover:bg-violet-50 cursor-pointer"
                     >
-                      Delete
+                      {copied ? 'Copied!' : 'Copy'}
                     </button>
+                    {contact.email && (
+                      <a
+                        href={`mailto:${encodeURIComponent(contact.email)}?subject=${encodeURIComponent(emailDraft.subject)}&body=${encodeURIComponent(emailDraft.body)}`}
+                        className="px-2.5 py-1 rounded-md bg-violet-600 text-xs font-medium text-white hover:bg-violet-700"
+                      >
+                        Open in Mail
+                      </a>
+                    )}
                   </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Subject</label>
+                  <input
+                    type="text"
+                    value={emailDraft.subject}
+                    onChange={(e) => setEmailDraft((prev) => ({ ...prev, subject: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Body</label>
+                  <textarea
+                    rows={7}
+                    value={emailDraft.body}
+                    onChange={(e) => setEmailDraft((prev) => ({ ...prev, body: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
 
         <section className="space-y-6">
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">

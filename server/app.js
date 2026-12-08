@@ -6,6 +6,7 @@ import contactRoutes from './routes/contactRoutes.js';
 import dealRoutes from './routes/dealRoutes.js';
 import noteRoutes from './routes/noteRoutes.js';
 import reminderRoutes from './routes/reminderRoutes.js';
+import aiRoutes from './routes/aiRoutes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -28,6 +29,7 @@ app.use('/api/contacts', contactRoutes);
 app.use('/api/deals', dealRoutes);
 app.use('/api/notes', noteRoutes);
 app.use('/api/reminders', reminderRoutes);
+app.use('/api/ai', aiRoutes);
 
 // Error & 404 handlers stay at the bottom after routes are mounted
 app.use('/api', notFound);
