@@ -42,9 +42,10 @@ app.use('/api', notFound);
 
 const clientDistPath = path.resolve(__dirname, '../client/dist');
 if (fs.existsSync(path.join(clientDistPath, 'index.html'))) {
-  app.use(express.static(clientDistPath));
+  app.use(express.static(clientDistPath, { index: false }));
   app.use((req, res, next) => {
     if (req.method === 'GET' && !req.path.startsWith('/api')) {
+      res.set('Cache-Control', 'no-store');
       return res.sendFile(path.join(clientDistPath, 'index.html'));
     }
     return next();

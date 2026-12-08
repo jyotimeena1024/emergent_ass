@@ -118,17 +118,17 @@ export default function ContactsPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+        <div className="bg-white border border-slate-200/90 border-l-4 border-l-indigo-500 rounded-2xl p-4 shadow-xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             {search.trim() ? 'Matching Contacts' : 'Total Contacts'}
           </p>
           <p className="mt-1 text-2xl font-bold text-slate-900">{contacts.length}</p>
         </div>
         <Link
           to="/pipeline"
-          className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs hover:border-indigo-300 transition block"
+          className="bg-white border border-slate-200/90 border-l-4 border-l-emerald-500 rounded-2xl p-4 shadow-xs hover:border-emerald-300 transition block"
         >
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Active Pipeline
           </p>
           <p className="mt-1 text-2xl font-bold text-emerald-700">
@@ -137,13 +137,13 @@ export default function ContactsPage() {
         </Link>
         <Link
           to="/reminders"
-          className={`border rounded-2xl p-4 shadow-2xs transition block ${
+          className={`border border-l-4 rounded-2xl p-4 shadow-xs transition block ${
             overdueCount > 0
-              ? 'bg-rose-50/70 border-rose-200 hover:border-rose-300'
-              : 'bg-white border-slate-200/90 hover:border-indigo-300'
+              ? 'bg-rose-50/80 border-rose-200 border-l-rose-500 hover:border-rose-300'
+              : 'bg-white border-slate-200/90 border-l-amber-500 hover:border-indigo-300'
           }`}
         >
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Overdue Follow-ups
           </p>
           <p className={`mt-1 text-2xl font-bold ${overdueCount > 0 ? 'text-rose-700' : 'text-slate-900'}`}>
@@ -178,15 +178,30 @@ export default function ContactsPage() {
       {loading ? (
         <Spinner label="Loading contacts..." />
       ) : contacts.length === 0 ? (
-        <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center">
-          <p className="text-slate-800 font-semibold">
-            {search.trim() ? 'No contacts match your search.' : 'No contacts yet'}
+        <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center space-y-3 shadow-xs">
+          <div className="mx-auto h-12 w-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl font-bold">
+            +
+          </div>
+          <p className="text-slate-900 font-semibold text-base">
+            {search.trim() ? 'No contacts match your search' : 'Your CRM workspace is ready'}
           </p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="text-sm text-slate-500 max-w-md mx-auto">
             {search.trim()
               ? 'Try a different keyword or clear your search filter.'
-              : 'Add your first lead to start logging notes, deals, and AI follow-ups.'}
+              : 'Add your first contact to track deals, log call notes, set reminders, and generate Gemini AI summaries.'}
           </p>
+          {!search.trim() && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingContact(null);
+                setModalOpen(true);
+              }}
+              className="mt-2 inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+            >
+              + Add Your First Contact
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
