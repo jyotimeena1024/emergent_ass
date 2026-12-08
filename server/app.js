@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
@@ -8,6 +11,9 @@ import noteRoutes from './routes/noteRoutes.js';
 import reminderRoutes from './routes/reminderRoutes.js';
 import aiRoutes from './routes/aiRoutes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 
@@ -31,8 +37,22 @@ app.use('/api/notes', noteRoutes);
 app.use('/api/reminders', reminderRoutes);
 app.use('/api/ai', aiRoutes);
 
-// Error & 404 handlers stay at the bottom after routes are mounted
+// Unknown /api routes always return JSON 404 instead of falling through to index.html
 app.use('/api', notFound);
+
+if (process.env.NODE_ENV === 'production') {
+  const clientDistPath = path.resolve(__dirname, '../client/dist');
+  if (fs.existsSync(clientDistPath)) {
+    app.use(express.static(clientDistPath));
+    app.use((req, res, next) => {
+      if (req.method === 'GET' && !req.path.startsWith('/api')) {
+        return res.sendFile(path.join(clientDistPath, 'index.html'));
+      }
+      return next();
+    });
+  }
+}
+
 app.use(errorHandler);
 
 export default app;
